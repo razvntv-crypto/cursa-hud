@@ -56,6 +56,9 @@ public class MainActivity extends Activity {
         root.addView(text("Lei/km net, km total și timp total peste oferta Bolt/Uber.", 14, MUTED, false));
 
         // Status serviciu
+        // Diagnosticul sus: oferta Uber apare peste partea de jos a ecranului.
+        addDiagnostic(root);
+
         LinearLayout c1 = card(root);
         status = text("", 16, Color.WHITE, true);
         c1.addView(status);
@@ -95,8 +98,6 @@ public class MainActivity extends Activity {
             else s.showDemo();
         }));
 
-        addDiagnostic(root);
-
         root.addView(text("HUD: trage-l sus/jos ca să-l muți, atinge-l ca să-l închizi. Nu apasă nimic în Bolt/Uber și nu trimite date nicăieri.", 12, MUTED, false));
 
         setContentView(sv);
@@ -126,23 +127,23 @@ public class MainActivity extends Activity {
     private void addDiagnostic(LinearLayout root) {
         LinearLayout c = card(root);
         c.addView(text("Diagnostic", 18, Color.WHITE, true));
-        c.addView(text("Dacă HUD-ul nu apare: primește o cursă, apoi revino aici și apasă Trimite. Textul conține adresele și numele clientului din ofertă, rămâne doar pe telefon până îl trimiți tu.", 13, MUTED, false));
+        c.addView(text("Dacă HUD-ul nu apare: primește o cursă, refuz-o sau las-o să expire, apoi apasă Trimite. Ultima ofertă rămâne salvată. Textul conține adresele și numele clientului, rămâne pe telefon până îl trimiți tu.", 13, MUTED, false));
         diagText = text(Diag.dump(), 11, 0xFFB8C0CC, false);
         diagText.setTypeface(Typeface.MONOSPACE);
         diagText.setTextIsSelectable(true);
-        diagText.setMaxLines(30);
-        c.addView(diagText);
-        c.addView(button("Reîmprospătează", false, v -> diagText.setText(Diag.dump())));
+        diagText.setMaxLines(12);
         c.addView(button("Trimite diagnosticul", true, v -> {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_TEXT, Diag.dump());
             startActivity(Intent.createChooser(send, "Trimite diagnosticul"));
         }));
+        c.addView(button("Reîmprospătează", false, v -> diagText.setText(Diag.dump())));
         c.addView(button("Golește", false, v -> {
             Diag.clear();
             diagText.setText(Diag.dump());
         }));
+        c.addView(diagText);
     }
 
     private void save(boolean toast) {
