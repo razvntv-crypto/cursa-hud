@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
             else s.showDemo();
         }));
 
+        addDiagnostic(root);
+
         root.addView(text("HUD: trage-l sus/jos ca să-l muți, atinge-l ca să-l închizi. Nu apasă nimic în Bolt/Uber și nu trimite date nicăieri.", 12, MUTED, false));
 
         setContentView(sv);
@@ -104,8 +106,43 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         boolean on = isServiceEnabled();
-        status.setText(on ? "● Serviciu activ" : "● Serviciu oprit");
-        status.setTextColor(on ? GREEN : 0xFFFF5252);
+        boolean running = HudService.instance != null;
+        if (on && running) {
+            status.setText("● Serviciu activ și pornit");
+            status.setTextColor(GREEN);
+        } else if (on) {
+            // Bifat în setări, dar sistemul l-a oprit (des pe Motorola/Xiaomi după update sau economisire baterie).
+            status.setText("● Bifat, dar NU rulează — oprește-l și pornește-l din nou din Accesibilitate");
+            status.setTextColor(0xFFFFC233);
+        } else {
+            status.setText("● Serviciu oprit");
+            status.setTextColor(0xFFFF5252);
+        }
+        if (diagText != null) diagText.setText(Diag.dump());
+    }
+
+    private TextView diagText;
+
+    private void addDiagnostic(LinearLayout root) {
+        LinearLayout c = card(root);
+        c.addView(text("Diagnostic", 18, Color.WHITE, true));
+        c.addView(text("Dacă HUD-ul nu apare: primește o cursă, apoi revino aici și apasă Trimite. Textul conține adresele și numele clientului din ofertă, rămâne doar pe telefon până îl trimiți tu.", 13, MUTED, false));
+        diagText = text(Diag.dump(), 11, 0xFFB8C0CC, false);
+        diagText.setTypeface(Typeface.MONOSPACE);
+        diagText.setTextIsSelectable(true);
+        diagText.setMaxLines(30);
+        c.addView(diagText);
+        c.addView(button("Reîmprospătează", false, v -> diagText.setText(Diag.dump())));
+        c.addView(button("Trimite diagnosticul", true, v -> {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, Diag.dump());
+            startActivity(Intent.createChooser(send, "Trimite diagnosticul"));
+        }));
+        c.addView(button("Golește", false, v -> {
+            Diag.clear();
+            diagText.setText(Diag.dump());
+        }));
     }
 
     private void save(boolean toast) {

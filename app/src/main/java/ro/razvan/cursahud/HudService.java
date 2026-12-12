@@ -84,6 +84,7 @@ public class HudService extends AccessibilityService {
         CharSequence pkg = e.getPackageName();
         if (pkg == null || pkg.toString().equals(getPackageName())) return;
         if (isTarget(pkg)) {
+            Diag.event(pkg);
             // Throttle (nu debounce): bara de timp din ofertă trimite evenimente continuu.
             if (!scanPending) {
                 scanPending = true;
@@ -121,7 +122,10 @@ public class HudService extends AccessibilityService {
                 StringBuilder sb = new StringBuilder(2048);
                 collect(r, sb, new int[]{0}, 0);
                 if (sb.length() > 0) sawTargetText = true;
-                OfferParser.Offer found = OfferParser.parse(sb.toString(), true);
+                String text = sb.toString();
+                OfferParser.Offer found = OfferParser.parse(text, true);
+                Diag.record(r.getPackageName(), text,
+                        found != null ? "OFERTĂ RECUNOSCUTĂ" : OfferParser.why(text, true));
                 if (found != null) {
                     o = found;
                     app = appName(r.getPackageName());

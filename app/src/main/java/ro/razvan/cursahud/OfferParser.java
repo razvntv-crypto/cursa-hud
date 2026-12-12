@@ -50,6 +50,20 @@ public final class OfferParser {
         return n.toLowerCase(Locale.ROOT).replace(' ', ' ');
     }
 
+    /** De ce n-a fost recunoscută oferta (pentru ecranul de diagnostic). */
+    public static String why(String raw, boolean requireOfferWords) {
+        if (raw == null || raw.isEmpty()) return "niciun text";
+        String t = normalize(raw);
+        if (requireOfferWords) {
+            boolean any = false;
+            for (String w : OFFER_WORDS) if (t.contains(w)) { any = true; break; }
+            if (!any) return "nu e ofertă (lipsește Acceptă/Refuză)";
+        }
+        if (findPrice(t) <= 0) return "n-am găsit prețul (lei/RON)";
+        if (findLegs(t).isEmpty()) return "n-am găsit „X min · Y km”";
+        return "OK";
+    }
+
     /** @param raw textul tuturor nodurilor, despărțit prin " | " */
     public static Offer parse(String raw, boolean requireOfferWords) {
         if (raw == null || raw.isEmpty()) return null;
