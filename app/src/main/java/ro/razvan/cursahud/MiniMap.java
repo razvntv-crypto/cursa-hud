@@ -79,7 +79,8 @@ final class MiniMap {
                     r.outskirts = isOutskirts(d);
                     // Preluarea găsită aiurea (peste 30 km de destinație) → o ignorăm.
                     if (p != null && km(p.lat, p.lon, d.lat, d.lon) > 30) p = null;
-                    r.map = render(p, d, wPx, hPx, density);
+                    List<double[]> route = p != null ? route(p, d) : null;
+                    r.map = render(p, d, route, wPx, hPx, density);
                 }
             } catch (Exception ignored) {}
             ui.post(() -> cb.done(key, r));
@@ -152,7 +153,7 @@ final class MiniMap {
     }
 
     private static boolean isOutskirts(Geo g) {
-        return !inBucharest(g) || km(g.lat, g.lon, CENTER_LAT, CENTER_LON) > 9;
+        return !inBucharest(g);
     }
 
     private static String zoneText(Geo g) {
@@ -164,11 +165,31 @@ final class MiniMap {
         } else {
             sb.append(g.locality != null ? g.locality : (g.county != null ? g.county : "?"));
             if (g.county != null && g.locality != null) sb.append(" (").append(g.county.replace("Județul ", "")).append(')');
+            sb.append("  ⚠ în afara Bucureștiului");
         }
-        double d = km(g.lat, g.lon, CENTER_LAT, CENTER_LON);
-        sb.append(String.format(new Locale("ro", "RO"), " · %.1f km de centru", d));
-        if (isOutskirts(g)) sb.append("  ⚠ periferie");
         return sb.toString();
+    }
+
+    // ---------- Traseu pe străzi (OSRM) ----------
+
+    /** Lista de puncte [lat, lon] a traseului cu mașina, sau null dacă n-a mers. */
+    private static List<double[]> route(Geo a, Geo b) {
+        try {
+            String url = String.format(Locale.US,
+                    "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson",
+                    a.lon, a.lat, b.lon, b.lat);
+            JSONObject o = new JSONObject(new String(get(url, 5000), "UTF-8"));
+            JSONArray coords = o.getJSONArray("routes").getJSONObject(0)
+                    .getJSONObject("geometry").getJSONArray("coordinates");
+            List<double[]> pts = new ArrayList<>(coords.length());
+            for (int i = 0; i < coords.length(); i++) {
+                JSONArray c = coords.getJSONArray(i);
+                pts.add(new double[]{c.getDouble(1), c.getDouble(0)});
+            }
+            return pts.size() >= 2 ? pts : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     static double km(double lat1, double lon1, double lat2, double lon2) {
@@ -190,22 +211,33 @@ final class MiniMap {
         return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * Math.pow(2, z);
     }
 
-    private static Bitmap render(Geo p, Geo d, int w, int h, float density) throws Exception {
-        int pad = Math.round(34 * density);
-        int z = 15;
+    private static Bitmap render(Geo p, Geo d, List<double[]> route, int w, int h, float density) throws Exception {
+        int pad = Math.round(30 * density);
+        int z;
         double cx, cy;
-        if (p == null) {
+        // Punctele care trebuie să încapă: tot traseul (sau doar preluare + destinație).
+        List<double[]> fit = new ArrayList<>();
+        if (route != null) fit.addAll(route);
+        if (p != null) fit.add(new double[]{p.lat, p.lon});
+        fit.add(new double[]{d.lat, d.lon});
+        if (fit.size() == 1) {
             z = 14;
             cx = px(d.lon, z);
             cy = py(d.lat, z);
         } else {
-            for (z = 16; z > 9; z--) {
-                double dx = Math.abs(px(p.lon, z) - px(d.lon, z));
-                double dy = Math.abs(py(p.lat, z) - py(d.lat, z));
-                if (dx <= w - 2 * pad && dy <= h - 2 * pad) break;
+            double minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+            for (double[] q : fit) {
+                minLat = Math.min(minLat, q[0]); maxLat = Math.max(maxLat, q[0]);
+                minLon = Math.min(minLon, q[1]); maxLon = Math.max(maxLon, q[1]);
             }
-            cx = (px(p.lon, z) + px(d.lon, z)) / 2;
-            cy = (py(p.lat, z) + py(d.lat, z)) / 2;
+            for (z = 16; z > 9; z--) {
+                double dx = px(maxLon, z) - px(minLon, z);
+                double dy = py(minLat, z) - py(maxLat, z);
+                // pinul destinației are ~32dp deasupra punctului: rezervăm loc sus
+                if (dx <= w - 2 * pad && dy <= h - 2 * pad - 24 * density) break;
+            }
+            cx = (px(minLon, z) + px(maxLon, z)) / 2;
+            cy = (py(minLat, z) + py(maxLat, z)) / 2 - 12 * density;
         }
         double left = cx - w / 2.0, top = cy - h / 2.0;
 
@@ -237,15 +269,35 @@ final class MiniMap {
 
         float dX = (float) (px(d.lon, z) - left), dY = (float) (py(d.lat, z) - top);
         Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (route != null) {
+            // Traseul pe străzi, ca la Uber: contur alb + linie albastră
+            Path rp = new Path();
+            for (int i = 0; i < route.size(); i++) {
+                float x = (float) (px(route.get(i)[1], z) - left), y = (float) (py(route.get(i)[0], z) - top);
+                if (i == 0) rp.moveTo(x, y); else rp.lineTo(x, y);
+            }
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeCap(Paint.Cap.ROUND);
+            stroke.setStrokeJoin(Paint.Join.ROUND);
+            stroke.setStrokeWidth(8 * density);
+            stroke.setColor(Color.WHITE);
+            c.drawPath(rp, stroke);
+            stroke.setStrokeWidth(5 * density);
+            stroke.setColor(0xFF1A5CFF);
+            c.drawPath(rp, stroke);
+        }
         if (p != null) {
             float pX = (float) (px(p.lon, z) - left), pY = (float) (py(p.lat, z) - top);
-            // Linie punctată preluare → destinație (direcția, nu traseul exact)
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(4 * density);
-            stroke.setColor(0xCC1F2430);
-            stroke.setStrokeCap(Paint.Cap.ROUND);
-            stroke.setPathEffect(new DashPathEffect(new float[]{8 * density, 7 * density}, 0));
-            c.drawLine(pX, pY, dX, dY, stroke);
+            if (route == null) {
+                // Fără traseu: măcar direcția, punctat
+                stroke.setStyle(Paint.Style.STROKE);
+                stroke.setStrokeWidth(4 * density);
+                stroke.setColor(0xCC1F2430);
+                stroke.setStrokeCap(Paint.Cap.ROUND);
+                stroke.setPathEffect(new DashPathEffect(new float[]{8 * density, 7 * density}, 0));
+                c.drawLine(pX, pY, dX, dY, stroke);
+                stroke.setPathEffect(null);
+            }
             dot(c, pX, pY, 0xFF2EAD5B, density);
         }
         pin(c, dX, dY, 0xFFE5383B, density);
@@ -254,7 +306,7 @@ final class MiniMap {
         Paint at = new Paint(Paint.ANTI_ALIAS_FLAG);
         at.setTextSize(9 * density);
         at.setColor(0xFF444444);
-        String attr = "© OpenStreetMap © CARTO";
+        String attr = "© OpenStreetMap © CARTO · OSRM";
         float tw = at.measureText(attr);
         Paint ab = new Paint();
         ab.setColor(0xB3FFFFFF);

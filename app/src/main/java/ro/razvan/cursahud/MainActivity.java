@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
         sHarta.setTextColor(Color.WHITE);
         sHarta.setChecked(prefs.harta);
         cMap.addView(sHarta);
-        cMap.addView(text("Arată sub HUD zona destinației (cartier, sector, „periferie”) și o mini-hartă cu preluarea și destinația. Folosește internetul: cam 50–100 KB pe ofertă.", 13, MUTED, false));
+        cMap.addView(text("Arată sub HUD zona destinației și o hartă cu traseul pe străzi de la client la destinație, ca la Uber. Folosește internetul: cam 100 KB pe ofertă.", 13, MUTED, false));
         sHarta.setOnCheckedChangeListener((CompoundButton cb, boolean on) -> save(false));
 
         LinearLayout c4 = card(root);

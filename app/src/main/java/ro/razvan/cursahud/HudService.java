@@ -42,7 +42,7 @@ public class HudService extends AccessibilityService {
     private WindowManager.LayoutParams lp;
     private TextView tvTop, tvBig, tvMid, tvSmall, tvApp, tvZone;
     private ImageView ivMap;
-    private static final int MAP_H_DP = 150;
+    private static final int MAP_H_DP = 190;
     private GradientDrawable bg, appBg;
 
     private String shownKey = null;

@@ -42,7 +42,7 @@ public final class OfferParser {
             "(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*km\\w*" + SEP + "(\\d{1,3})\\s*min\\b");
     private static final Pattern MULT = Pattern.compile("(\\d[.,]\\d{1,2})\\s*x\\b");
 
-    private static final String[] OFFER_WORDS = {"accept", "refuz", "declin", "respinge", "ignora"};
+    private static final String[] OFFER_WORDS = {"accept", "refuz", "declin", "respinge", "ignora", "interested", "interesat"};
 
     private OfferParser() {}
 
