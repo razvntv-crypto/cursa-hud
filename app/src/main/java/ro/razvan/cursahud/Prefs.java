@@ -11,6 +11,7 @@ public final class Prefs {
     public double pragBun;     // lei/km net
     public double pragOk;      // lei/km net
     public boolean modTest;    // citește din orice aplicație
+    public boolean harta;      // mini-hartă cu destinația (cere internet)
     public int hudY;           // poziția verticală în px
 
     private static final String FILE = "cursahud";
@@ -24,6 +25,7 @@ public final class Prefs {
         p.pragBun = sp.getFloat("pragBun", 3.0f);
         p.pragOk = sp.getFloat("pragOk", 2.0f);
         p.modTest = sp.getBoolean("modTest", false);
+        p.harta = sp.getBoolean("harta", true);
         p.hudY = sp.getInt("hudY", -1);
         return p;
     }
@@ -36,6 +38,7 @@ public final class Prefs {
                 .putFloat("pragBun", (float) pragBun)
                 .putFloat("pragOk", (float) pragOk)
                 .putBoolean("modTest", modTest)
+                .putBoolean("harta", harta)
                 .putInt("hudY", hudY)
                 .apply();
     }

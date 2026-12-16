@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
 
     private TextView status;
     private EditText eConsum, ePret, eComision, eBun, eOk;
-    private Switch sTest;
+    private Switch sTest, sHarta;
     private Prefs prefs;
 
     @Override
@@ -80,6 +80,15 @@ public class MainActivity extends Activity {
         c3.addView(text("Praguri (lei/km net)", 18, Color.WHITE, true));
         eBun = field(c3, "Verde de la", prefs.pragBun);
         eOk = field(c3, "Galben de la (sub asta e roșu)", prefs.pragOk);
+
+        LinearLayout cMap = card(root);
+        sHarta = new Switch(this);
+        sHarta.setText("Hartă cu destinația (Bolt)");
+        sHarta.setTextColor(Color.WHITE);
+        sHarta.setChecked(prefs.harta);
+        cMap.addView(sHarta);
+        cMap.addView(text("Arată sub HUD zona destinației (cartier, sector, „periferie”) și o mini-hartă cu preluarea și destinația. Folosește internetul: cam 50–100 KB pe ofertă.", 13, MUTED, false));
+        sHarta.setOnCheckedChangeListener((CompoundButton cb, boolean on) -> save(false));
 
         LinearLayout c4 = card(root);
         sTest = new Switch(this);
@@ -153,6 +162,7 @@ public class MainActivity extends Activity {
         prefs.pragBun = num(eBun, prefs.pragBun);
         prefs.pragOk = num(eOk, prefs.pragOk);
         prefs.modTest = sTest.isChecked();
+        prefs.harta = sHarta.isChecked();
         prefs.save(this);
         HudService s = HudService.instance;
         if (s != null) s.reloadPrefs();

@@ -17,6 +17,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -39,7 +40,9 @@ public class HudService extends AccessibilityService {
     private WindowManager wm;
     private LinearLayout hud;
     private WindowManager.LayoutParams lp;
-    private TextView tvTop, tvBig, tvMid, tvSmall, tvApp;
+    private TextView tvTop, tvBig, tvMid, tvSmall, tvApp, tvZone;
+    private ImageView ivMap;
+    private static final int MAP_H_DP = 150;
     private GradientDrawable bg, appBg;
 
     private String shownKey = null;
@@ -200,6 +203,8 @@ public class HudService extends AccessibilityService {
         o.price = 45.0; o.hasPickup = true;
         o.pickupKm = 3.5; o.pickupMin = 11; o.tripKm = 6.2; o.tripMin = 23; o.multiplier = 1.3;
         o.app = demoUber ? "UBER" : "BOLT";
+        o.pickupAddr = "Strada Liviu Rebreanu 2C, București";
+        o.destAddr = "Calea Vitan 289, București";
         demoUber = !demoUber; // demo-ul alternează Bolt / Uber
         dismissedKey = null;
         show(o);
@@ -239,6 +244,31 @@ public class HudService extends AccessibilityService {
                     o.tripKm, Math.round(o.tripMin), r.fuel);
         tvSmall.setText(small);
         bg.setStroke(dp(3), r.color);
+
+        ivMap.setVisibility(View.GONE);
+        ivMap.setImageBitmap(null);
+        if (prefs.harta && o.destAddr != null) {
+            // Până vine răspunsul arătăm adresa goală; apoi zona și harta.
+            tvZone.setText("→ " + o.destAddr);
+            tvZone.setVisibility(View.VISIBLE);
+            int wPx = getResources().getDisplayMetrics().widthPixels;
+            wPx = Math.round(wPx * (1 - 2 * lp.horizontalMargin)) - 2 * dp(14);
+            final String key = shownKey;
+            MiniMap.load(o, key, Math.max(wPx, dp(200)), dp(MAP_H_DP),
+                    getResources().getDisplayMetrics().density, (k, res) -> {
+                        if (!k.equals(shownKey) || hud == null) return; // între timp a venit altă ofertă
+                        if (res.zone != null) {
+                            tvZone.setText(res.zone);
+                            tvZone.setTextColor(res.outskirts ? 0xFFFFC233 : Color.WHITE);
+                        }
+                        if (res.map != null) {
+                            ivMap.setImageBitmap(res.map);
+                            ivMap.setVisibility(View.VISIBLE);
+                        }
+                    });
+        } else {
+            tvZone.setVisibility(View.GONE);
+        }
 
         if (hud.getParent() == null) {
             try { wm.addView(hud, lp); } catch (Exception ignored) {}
@@ -288,6 +318,25 @@ public class HudService extends AccessibilityService {
         hud.addView(tvBig);
         hud.addView(tvMid);
         hud.addView(tvSmall);
+
+        // Destinația: rândul cu zona + mini-harta (apar când vine răspunsul de pe net)
+        tvZone = tv(14, true);
+        tvZone.setTextColor(Color.WHITE);
+        tvZone.setVisibility(View.GONE);
+        LinearLayout.LayoutParams zoneLp = new LinearLayout.LayoutParams(-1, -2);
+        zoneLp.topMargin = dp(6);
+        hud.addView(tvZone, zoneLp);
+        ivMap = new ImageView(this);
+        ivMap.setScaleType(ImageView.ScaleType.FIT_XY);
+        GradientDrawable mapBg = new GradientDrawable();
+        mapBg.setCornerRadius(dp(12));
+        mapBg.setColor(0xFF1E232B);
+        ivMap.setBackground(mapBg);
+        ivMap.setClipToOutline(true);
+        ivMap.setVisibility(View.GONE);
+        LinearLayout.LayoutParams mapLp = new LinearLayout.LayoutParams(-1, dp(MAP_H_DP));
+        mapLp.topMargin = dp(6);
+        hud.addView(ivMap, mapLp);
 
         lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,

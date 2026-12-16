@@ -17,6 +17,7 @@ public final class OfferParser {
         public double multiplier; // 0 dacă nu există
         public boolean hasPickup;
         public String app; // "BOLT" / "UBER" / "TEST"
+        public String pickupAddr, destAddr; // adresele de sub „X min • Y km”, dacă există
 
         public double totalKm() { return pickupKm + tripKm; }
         public double totalMin() { return pickupMin + tripMin; }
@@ -95,12 +96,52 @@ public final class OfferParser {
         }
         if (o.totalKm() <= 0) return null;
 
+        List<String> addrs = findAddresses(raw);
+        if (o.hasPickup) {
+            if (addrs.size() >= 1) o.pickupAddr = addrs.get(0);
+            if (addrs.size() >= 2) o.destAddr = addrs.get(1);
+        } else if (addrs.size() >= 1) {
+            o.destAddr = addrs.get(0);
+        }
+
         Matcher m = MULT.matcher(t);
         if (m.find()) {
             double x = num(m.group(1));
             if (x > 1.0 && x < 5.0) o.multiplier = x;
         }
         return o;
+    }
+
+    /**
+     * Adresa e nodul de text imediat după „X min • Y km” (așa le pune Bolt:
+     * „6 min • 3 km | Strada Liviu Rebreanu 2C, București | 7 min • 2.2 km | Calea Vitan 289, București”).
+     */
+    static List<String> findAddresses(String raw) {
+        List<String> out = new ArrayList<>();
+        String[] seg = raw.split("\\s*\\|\\s*");
+        for (int i = 0; i < seg.length - 1; i++) {
+            String n = normalize(seg[i]);
+            if (!(LEG_MIN_KM.matcher(n).find() || LEG_KM_MIN.matcher(n).find())) continue;
+            String next = seg[i + 1].trim();
+            String nn = normalize(next);
+            boolean looksLikeAddress = next.length() >= 4 && next.matches(".*\\p{L}{2,}.*")
+                    && !LEG_MIN_KM.matcher(nn).find() && !LEG_KM_MIN.matcher(nn).find()
+                    && !PRICE_AFTER.matcher(nn).find() && !PRICE_BEFORE.matcher(nn).find()
+                    && !nn.contains("accept") && !nn.contains("refuz") && !nn.contains("declin");
+            if (!looksLikeAddress) continue;
+            // Adresă ruptă pe două rânduri: „Strada X 2,” + „București 032087”
+            if (next.endsWith(",") && i + 2 < seg.length) {
+                String cont = seg[i + 2].trim();
+                String cn = normalize(cont);
+                if (cont.length() > 1 && cont.length() < 40
+                        && !LEG_MIN_KM.matcher(cn).find() && !LEG_KM_MIN.matcher(cn).find()
+                        && !cn.contains("accept") && !cn.contains("refuz") && !cn.contains("declin")) {
+                    next = next + " " + cont;
+                }
+            }
+            out.add(next);
+        }
+        return out;
     }
 
     private static double findPrice(String t) {
