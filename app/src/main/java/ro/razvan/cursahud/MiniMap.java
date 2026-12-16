@@ -31,7 +31,7 @@ import java.util.concurrent.Future;
 
 /**
  * Mini-hartă cu preluarea și destinația, ca la Uber.
- * Adrese → coordonate: Nominatim (OpenStreetMap). Hartă: tile-uri CARTO Voyager.
+ * Adrese → coordonate: Nominatim (OpenStreetMap). Hartă: tile-uri OpenStreetMap. Traseu: OSRM.
  * Totul pe fire separate; rezultatul vine pe firul principal.
  */
 final class MiniMap {
@@ -51,7 +51,7 @@ final class MiniMap {
         String area, district, locality, county;
     }
 
-    private static final String UA = "CursaHUD/1.4 (Android; uz personal)";
+    private static final String UA = "CursaHUD/1.6 (github.com/razvntv-crypto/cursa-hud)";
     private static final int TILE = 512; // tile-uri @2x
     private static final double CENTER_LAT = 44.4355, CENTER_LON = 26.1025; // Piața Universității
 
@@ -264,7 +264,9 @@ final class MiniMap {
             try { t = jobs.get(i).get(); } catch (Exception ignored) {}
             if (t == null) continue;
             int[] k = need.get(i);
-            c.drawBitmap(t, (float) (k[0] * (double) TILE - left), (float) (k[1] * (double) TILE - top), tp);
+            // Tile-urile OSM au 256 px; le întindem pe 512 ca textul de pe hartă să fie lizibil.
+            float x0 = (float) (k[0] * (double) TILE - left), y0 = (float) (k[1] * (double) TILE - top);
+            c.drawBitmap(t, null, new RectF(x0, y0, x0 + TILE, y0 + TILE), tp);
         }
 
         float dX = (float) (px(d.lon, z) - left), dY = (float) (py(d.lat, z) - top);
@@ -306,7 +308,7 @@ final class MiniMap {
         Paint at = new Paint(Paint.ANTI_ALIAS_FLAG);
         at.setTextSize(9 * density);
         at.setColor(0xFF444444);
-        String attr = "© OpenStreetMap © CARTO · OSRM";
+        String attr = "© OpenStreetMap · OSRM";
         float tw = at.measureText(attr);
         Paint ab = new Paint();
         ab.setColor(0xB3FFFFFF);
@@ -349,8 +351,8 @@ final class MiniMap {
         Bitmap b = tiles.get(k);
         if (b != null) return b;
         try {
-            String sub = "abcd".substring((x + y) % 4, (x + y) % 4 + 1);
-            byte[] data = get("https://" + sub + ".basemaps.cartocdn.com/rastertiles/voyager/" + k + "@2x.png", 4000);
+            // Serverul oficial OpenStreetMap: fără cheie, cere doar User-Agent care identifică aplicația.
+            byte[] data = get("https://tile.openstreetmap.org/" + k + ".png", 4000);
             b = BitmapFactory.decodeByteArray(data, 0, data.length);
             if (b != null) tiles.put(k, b);
             return b;
