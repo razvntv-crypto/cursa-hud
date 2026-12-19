@@ -23,7 +23,7 @@ public final class Diag {
 
     static synchronized void record(CharSequence pkg, String text, String verdict) {
         if (text == null) text = "";
-        String key = pkg + "|" + text;
+        String key = pkg + "|" + verdict + "|" + text;
         if (key.equals(lastText)) return; // același ecran, nu-l mai salvăm o dată
         lastText = key;
         String t = text.length() > MAX_CHARS ? text.substring(0, MAX_CHARS) + " …" : text;
@@ -49,7 +49,7 @@ public final class Diag {
 
     static synchronized String dump() {
         StringBuilder sb = new StringBuilder();
-        sb.append("Cursa HUD ").append("1.6").append(" · Android ")
+        sb.append("Cursa HUD ").append("1.7").append(" · Android ")
                 .append(android.os.Build.VERSION.RELEASE).append(" · ")
                 .append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append('\n');
         sb.append("Serviciu rulează: ").append(HudService.instance != null ? "DA" : "NU").append('\n');

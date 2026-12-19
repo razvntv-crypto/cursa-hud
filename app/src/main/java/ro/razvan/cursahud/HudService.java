@@ -62,6 +62,7 @@ public class HudService extends AccessibilityService {
     @Override
     public void onDestroy() {
         hide();
+        recognizer.close();
         instance = null;
         super.onDestroy();
     }
@@ -101,6 +102,68 @@ public class HudService extends AccessibilityService {
     }
 
     private boolean scanPending = false;
+    private boolean ocrBusy = false;
+    private long lastOcr = 0;
+    private final com.google.mlkit.vision.text.TextRecognizer recognizer =
+        com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
+
+    private void scanUberImage(int windowId) {
+        if (android.os.Build.VERSION.SDK_INT < 34 || ocrBusy ||
+                SystemClock.uptimeMillis() - lastOcr < 900) return;
+        lastOcr = SystemClock.uptimeMillis();
+        ocrBusy = true;
+        try {
+            takeScreenshotOfWindow(windowId, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override public void onFailure(int errorCode) {
+                    ocrBusy = false;
+                    Diag.record("Uber OCR", "", "Captură eșuată: " + errorCode);
+                }
+                @Override public void onSuccess(ScreenshotResult result) {
+                    android.hardware.HardwareBuffer buffer = result.getHardwareBuffer();
+                    android.graphics.Bitmap bitmap = null;
+                    try {
+                        android.graphics.Bitmap hardware = android.graphics.Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
+                        if (hardware != null) {
+                            bitmap = hardware.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                            hardware.recycle();
+                        }
+                    } catch (Exception ex) {
+                        Diag.record("Uber OCR", "", "Imagine indisponibilă");
+                    } finally { buffer.close(); }
+                    if (bitmap == null) { ocrBusy = false; return; }
+                    final android.graphics.Bitmap image = bitmap;
+                    recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(image, 0))
+                        .addOnSuccessListener(resultText -> {
+                            if (instance != HudService.this || !isUberWindowActive(windowId)) return;
+                            String raw = resultText.getText().replace('\n', '|');
+                            OfferParser.Offer offer = OfferParser.parse(raw, true);
+                            Diag.record("Uber OCR", raw, offer == null ? OfferParser.why(raw, true) : "OFERTĂ OCR RECUNOSCUTĂ");
+                            if (offer != null) {
+                                offer.app = "UBER";
+                                if (!offer.key().equals(dismissedKey) && !offer.key().equals(shownKey)) show(offer);
+                                h.removeCallbacks(autoHide);
+                                h.postDelayed(autoHide, AUTO_HIDE_MS);
+                            } else if ("UBER".equals(tvApp == null ? "" : tvApp.getText().toString())) hide();
+                        })
+                        .addOnFailureListener(ex -> Diag.record("Uber OCR", "", "OCR eșuat: " + ex.getClass().getSimpleName()))
+                        .addOnCompleteListener(task -> { image.recycle(); ocrBusy = false; });
+                }
+            });
+        } catch (Exception ex) {
+            ocrBusy = false;
+            Diag.record("Uber OCR", "", "Captură indisponibilă: " + ex.getClass().getSimpleName());
+        }
+    }
+
+    private boolean isUberWindowActive(int id) {
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (w.getId() != id || !w.isActive()) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root != null && "UBER".equals(appName(root.getPackageName()))) return true;
+        }
+        return false;
+    }
 
     private void scanNow() {
         scanPending = false;
@@ -109,13 +172,17 @@ public class HudService extends AccessibilityService {
         OfferParser.Offer o = null;
         String app = null;
         boolean sawTargetText = false;
+        int uberWindow = -1;
         try {
             List<AccessibilityNodeInfo> roots = new ArrayList<>();
             List<AccessibilityWindowInfo> wins = getWindows();
             if (wins != null && !wins.isEmpty()) {
                 for (AccessibilityWindowInfo w : wins) {
                     AccessibilityNodeInfo r = w.getRoot();
-                    if (r != null && isTarget(r.getPackageName())) roots.add(r);
+                    if (r != null && isTarget(r.getPackageName())) {
+                        roots.add(r);
+                        if (w.isActive() && "UBER".equals(appName(r.getPackageName()))) uberWindow = w.getId();
+                    }
                 }
             } else {
                 AccessibilityNodeInfo r = getRootInActiveWindow();
@@ -138,6 +205,7 @@ public class HudService extends AccessibilityService {
         } catch (Exception ignored) {}
 
         if (o == null) {
+            if (uberWindow >= 0) { scanUberImage(uberWindow); return; }
             if (sawTargetText) hide(); // ecranul aplicației s-a schimbat, oferta a dispărut
             return;
         }
