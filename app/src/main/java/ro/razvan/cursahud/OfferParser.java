@@ -42,7 +42,7 @@ public final class OfferParser {
             "(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*km\\w*" + SEP + "(\\d{1,3})\\s*min\\b");
     private static final Pattern MULT = Pattern.compile("(\\d[.,]\\d{1,2})\\s*x\\b");
 
-    private static final String[] OFFER_WORDS = {"accept", "refuz", "declin", "respinge", "ignora", "interested", "interesat"};
+    private static final String[] OFFER_WORDS = {"accept", "refuz", "declin", "respinge", "ignora", "interested", "interesat", "match", "net of service fee"};
 
     private OfferParser() {}
 
@@ -58,7 +58,7 @@ public final class OfferParser {
         if (requireOfferWords) {
             boolean any = false;
             for (String w : OFFER_WORDS) if (t.contains(w)) { any = true; break; }
-            if (!any) return "nu e ofertă (lipsește Acceptă/Refuză)";
+            if (!any) return "nu e ofertă (lipsește Acceptă/Refuză/Match)";
         }
         if (findPrice(t) <= 0) return "n-am găsit prețul (lei/RON)";
         if (findLegs(t).isEmpty()) return "n-am găsit „X min · Y km”";
