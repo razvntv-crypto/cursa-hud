@@ -44,6 +44,42 @@ public final class OfferParser {
 
     private static final String[] OFFER_WORDS = {"accept", "refuz", "declin", "respinge", "ignora", "interested", "interesat", "match", "net of service fee"};
 
+    private static final Pattern UBER_LEG = Pattern.compile(
+        "(?<!\\d)(\\d{1,3})\\s*(?:min(?:ute)?s?|m[i1l]ns?)\\s*[|\\s(]*" +
+        "(\\d{1,3}(?:[.,]\\s*\\d{1,2})?)\\s*[|\\s]*k\\s*m\\s*[)|\\s]*(away|trip)\\b");
+
+    public static Offer parseUber(String raw) {
+        if (raw == null) return null;
+        String t = normalize(raw);
+        Matcher m = UBER_LEG.matcher(t);
+        Offer o = new Offer();
+        o.price = findPrice(t);
+        if (o.price <= 0) return null;
+        boolean pickup = false, trip = false;
+        while (m.find()) {
+            double minutes = num(m.group(1));
+            double km = num(m.group(2).replaceAll("\\s+", ""));
+            if ("away".equals(m.group(3))) {
+                if (pickup && (o.pickupKm != km || o.pickupMin != minutes)) return null;
+                pickup = true; o.pickupKm = km; o.pickupMin = minutes;
+            } else {
+                if (trip && (o.tripKm != km || o.tripMin != minutes)) return null;
+                trip = true; o.tripKm = km; o.tripMin = minutes;
+            }
+        }
+        if (pickup && trip && o.tripKm > 0 && o.tripMin > 0) {
+            o.hasPickup = true;
+            return o;
+        }
+        // Other languages/layouts: require exactly two distinct complete legs.
+        // Never reinterpret a lone pickup as the entire trip.
+        if (t.contains("away") || t.contains("trip")) return null;
+        List<double[]> legs = findLegs(t);
+        if (legs.size() != 2 || (legs.get(0)[0] == legs.get(1)[0] && legs.get(0)[1] == legs.get(1)[1])) return null;
+        Offer fallback = parse(raw, true);
+        return fallback != null && fallback.hasPickup && fallback.tripKm > 0 ? fallback : null;
+    }
+
     private OfferParser() {}
 
     public static String normalize(String s) {

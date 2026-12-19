@@ -49,7 +49,7 @@ public final class Diag {
 
     static synchronized String dump() {
         StringBuilder sb = new StringBuilder();
-        sb.append("Cursa HUD ").append("1.7").append(" · Android ")
+        sb.append("Cursa HUD ").append("1.8").append(" · Android ")
                 .append(android.os.Build.VERSION.RELEASE).append(" · ")
                 .append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append('\n');
         sb.append("Serviciu rulează: ").append(HudService.instance != null ? "DA" : "NU").append('\n');

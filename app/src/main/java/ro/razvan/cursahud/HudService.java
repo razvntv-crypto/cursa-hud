@@ -137,8 +137,8 @@ public class HudService extends AccessibilityService {
                         .addOnSuccessListener(resultText -> {
                             if (instance != HudService.this || !isUberWindowActive(windowId)) return;
                             String raw = resultText.getText().replace('\n', '|');
-                            OfferParser.Offer offer = OfferParser.parse(raw, true);
-                            Diag.record("Uber OCR", raw, offer == null ? OfferParser.why(raw, true) : "OFERTĂ OCR RECUNOSCUTĂ");
+                            OfferParser.Offer offer = OfferParser.parseUber(raw);
+                            Diag.record("Uber OCR", raw, offer == null ? "Uber: lipsesc date complete pickup + trip" : "OFERTĂ OCR RECUNOSCUTĂ");
                             if (offer != null) {
                                 offer.app = "UBER";
                                 if (!offer.key().equals(dismissedKey) && !offer.key().equals(shownKey)) show(offer);
@@ -193,7 +193,7 @@ public class HudService extends AccessibilityService {
                 collect(r, sb, new int[]{0}, 0);
                 if (sb.length() > 0) sawTargetText = true;
                 String text = sb.toString();
-                OfferParser.Offer found = OfferParser.parse(text, true);
+                OfferParser.Offer found = "UBER".equals(appName(r.getPackageName())) ? OfferParser.parseUber(text) : OfferParser.parse(text, true);
                 Diag.record(r.getPackageName(), text,
                         found != null ? "OFERTĂ RECUNOSCUTĂ" : OfferParser.why(text, true));
                 if (found != null) {
